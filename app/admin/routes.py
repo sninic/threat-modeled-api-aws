@@ -1,7 +1,7 @@
 # app/admin/routes.py
 
 from fastapi import APIRouter, Depends, status, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 import psycopg
 from typing import Annotated, Literal
 from datetime import datetime, timezone
@@ -17,9 +17,11 @@ class AddUserRequest(BaseModel):
     username: str
     password: str
     role: Literal["employee", "admin"] = "employee"
+    model_config = ConfigDict(extra="forbid")
 
 class ChangeUserRoleRequest(BaseModel):
     role: Literal["employee", "admin"]
+    model_config = ConfigDict(extra="forbid")
 
 class AuthChangeResponse(BaseModel):
     message: str

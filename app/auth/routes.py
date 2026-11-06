@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Response, status, HTTPException, Depends, Cookie
 from datetime import datetime, timezone, timedelta
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from typing import Annotated
 import hashlib
 import secrets
@@ -19,6 +19,7 @@ router = APIRouter()
 class LoginRequest(BaseModel):
     username: str
     password: str
+    model_config = ConfigDict(extra="forbid")
 
 class Cookies(BaseModel):
     refresh_token: str | None = None

@@ -1,7 +1,7 @@
 # app/proxy/routes.py
 
 from fastapi import APIRouter, Depends, status, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 import psycopg
 from typing import Annotated
 from datetime import datetime, timezone
@@ -18,6 +18,7 @@ router = APIRouter()
 
 class PromptRequest(BaseModel):
     prompt: str = Field(max_length=1000)
+    model_config = ConfigDict(extra="forbid")
 
 class PromptResponse(BaseModel):
     message: str
