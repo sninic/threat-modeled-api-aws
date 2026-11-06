@@ -7,6 +7,8 @@ resource "aws_lb" "main_alb" {
   load_balancer_type = "application"
   security_groups    = [aws_security_group.alb.id]
 
+  drop_invalid_header_fields = true
+
   subnets = [aws_subnet.public_1.id, aws_subnet.public_2.id]
 }
 

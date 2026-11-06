@@ -99,6 +99,7 @@ resource "aws_vpc_security_group_egress_rule" "ecs_to_s3" {
 }
 
 # ECS Outbound: Allow traffic to Cloudwatch, ECR, secrets manager, and anything else over Internet
+# Anthropic and S3 rules are unenforced while this rule exists
 resource "aws_vpc_security_group_egress_rule" "ecs_to_internet" {
   security_group_id = aws_security_group.ecs.id
 
