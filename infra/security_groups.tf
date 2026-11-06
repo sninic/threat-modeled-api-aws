@@ -135,5 +135,5 @@ resource "aws_vpc_security_group_ingress_rule" "rds_postgres_from_ecs" {
   ip_protocol = "tcp"
   from_port   = 5432
   to_port     = 5432
-  description = "Allow inbound traffic from ecs to RDS postgress"
+  description = "Allow inbound traffic from ecs to RDS Postgres"
 }
