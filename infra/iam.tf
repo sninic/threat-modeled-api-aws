@@ -1,3 +1,5 @@
+# ECS Policies
+#######################################################
 data "aws_iam_policy_document" "ecs_assume_role_policy" {
   statement {
     actions = [
@@ -24,6 +26,18 @@ data "aws_iam_policy_document" "read_secrets_role_policy" {
   }
 }
 
+data "aws_iam_policy_document" "read_s3_role_policy" {
+  statement {
+    actions = [
+      "s3:GetObject",
+    ]
+
+    resources = [
+      "${aws_s3_bucket.internal_docs.arn}/docs/*",
+    ]
+  }
+}
+
 resource "aws_iam_role" "ecs_task_execution" {
   name = "ecs_task_execution"
 
@@ -45,4 +59,11 @@ resource "aws_iam_role_policy" "ecs_task_execution_policy" {
   role = aws_iam_role.ecs_task_execution.id
 
   policy = data.aws_iam_policy_document.read_secrets_role_policy.json
+}
+
+resource "aws_iam_role_policy" "ecs_task_runtime_policy" {
+  name = "ecs_task_runtime_policy"
+  role = aws_iam_role.ecs_task_runtime.id
+
+  policy = data.aws_iam_policy_document.read_s3_role_policy.json
 }
