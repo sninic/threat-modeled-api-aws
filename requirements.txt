@@ -4,3 +4,5 @@ pyjwt
 bcrypt
 anthropic
 pydantic-settings
+boto3
+psycopg[binary]

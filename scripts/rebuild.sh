@@ -2,6 +2,7 @@
 # Rebuild step. Run AFTER `terraform apply tfplan` (applied with -var bastion_enabled=true).
 #   1. Puts values into both app secrets (destroy deletes them: recovery_window_in_days = 0).
 #   2. Runs db/bootstrap.sql as master through the bastion SSM tunnel (destroy deletes the DB).
+#     - bootstrap connects with verify-full against the committed RDS bundle
 # No secret is ever passed as a command-line argument: the JWT key is generated and piped,
 # the Anthropic key is read at a hidden prompt and piped, and psql prompts for the master password.
 set -euo pipefail
@@ -9,6 +10,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
+CA_BUNDLE="certs/rds-global-bundle.pem"
 LOCAL_PORT=15432
 MASTER_USER="ai_proxy_admin"
 JWT_SECRET_ID="ai_proxy/jwt_signing_key"
@@ -17,6 +19,8 @@ ANTHROPIC_SECRET_ID="ai_proxy/anthropic_api_key"
 for cmd in aws terraform psql python3 session-manager-plugin; do
   command -v "$cmd" >/dev/null || { echo "missing required tool: $cmd" >&2; exit 1; }
 done
+
+[[ -f "$CA_BUNDLE" ]] || { echo "missing RDS CA bundle: $CA_BUNDLE" >&2; exit 1; }
 
 tf_out() { terraform -chdir=infra output -raw "$1"; }
 
@@ -83,7 +87,7 @@ echo "    Master password lives in the RDS-managed secret (single-quote the ARN 
 echo "    '$RDS_MASTER_SECRET_ARN'"
 echo "    Paste it at the psql prompt below."
 unset PGPASSWORD
-psql "host=127.0.0.1 port=$LOCAL_PORT dbname=postgres user=$MASTER_USER sslmode=require" \
+psql "host=$RDS_HOST hostaddr=127.0.0.1 port=$LOCAL_PORT dbname=postgres user=$MASTER_USER sslmode=verify-full sslrootcert=$CA_BUNDLE" \
   -v ON_ERROR_STOP=1 --single-transaction -f db/bootstrap.sql
 
 echo "==> Done. Tunnel closes on exit."
