@@ -1,7 +1,4 @@
 # app/db.py
-import sqlite3
-from pathlib import Path
-
 import boto3
 import psycopg
 from psycopg.rows import dict_row
@@ -54,18 +51,3 @@ def get_docs_db():
         yield conn
     finally:
         conn.close()
-
-
-# --- Unchanged SQLite init. Removed in the TIMESTAMPTZ / lifespan commit,
-# --- together with schema/ (init_db() stops creating tables).
-BASE_DIR = Path(__file__).resolve().parent.parent
-AUTH_DB_PATH = BASE_DIR / "auth.db"
-DOCS_DB_PATH = BASE_DIR / "docs.db"
-SCHEMA_DIR = BASE_DIR / "schema"
-
-def init_db():
-    # applies schema/auth.sql and schema/docs.sql on startup
-    with sqlite3.connect(AUTH_DB_PATH) as conn:
-        conn.executescript((SCHEMA_DIR / "auth.sql").read_text())
-    with sqlite3.connect(DOCS_DB_PATH) as conn:
-        conn.executescript((SCHEMA_DIR / "docs.sql").read_text())
