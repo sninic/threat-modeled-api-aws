@@ -1,6 +1,8 @@
+# app/proxy/routes.py
+
 from fastapi import APIRouter, Depends, status, HTTPException
 from pydantic import BaseModel, Field
-import sqlite3
+import psycopg
 from typing import Annotated
 from datetime import datetime, timezone
 
@@ -21,8 +23,8 @@ class PromptResponse(BaseModel):
     message: str
 
 @router.post("/prompt", response_model=PromptResponse, status_code=status.HTTP_200_OK)
-def send_prompt(payload: PromptRequest, current_user: Annotated[User, Depends(get_current_user)], db: sqlite3.Connection = Depends(get_docs_db)):
-    
+def send_prompt(payload: PromptRequest, current_user: Annotated[User, Depends(get_current_user)], db: psycopg.Connection = Depends(get_docs_db)):
+
     log_event = LogEvent(
         timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
         action="send prompt",
@@ -32,26 +34,28 @@ def send_prompt(payload: PromptRequest, current_user: Annotated[User, Depends(ge
         result="fail",
         details={}
     )
-    
+
     try:
         check_rate_limit(current_user.userid)
     except HTTPException:
         log_event.details = {'reason': 'user prompt capacity reached'}
         write_log(log_event)
         raise
-    
+
     prompt = redact(payload.prompt)
     redacted = prompt != payload.prompt
     log_event.details['prompt_info'] = f'length:[{len(prompt)}], redacted:[{redacted}]'
-    
+
     cursor = db.cursor()
-    
+
     # Added owner id clause for document retrieval
+    # TODO (Layer 4, "S3 retrieval with owner check"): `documents` no longer exists.
+    # This query is rewritten against docs_metadata + S3 GetObject in that item.
     cursor.execute(
         """
-        SELECT id, file_name, content 
+        SELECT id, file_name, content
         FROM documents
-        WHERE owner_id = ?
+        WHERE owner_id = %s
         LIMIT 5
         """, (int(current_user.userid), )
     )
@@ -64,11 +68,11 @@ def send_prompt(payload: PromptRequest, current_user: Annotated[User, Depends(ge
         redacted = raw_context != sanitized_context
         log_event.details['doc_info'] = log_event.details.get('doc_info', "") + f'doc_id:[{doc["id"]}], redacted:[{redacted}] |'
         context.append(sanitized_context)
-        
-    
+
+
     response = call_vendor(prompt, context)
-    
+
     log_event.result = 'success'
     write_log(log_event)
-    
+
     return PromptResponse(message=redact(response))

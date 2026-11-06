@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# Rebuild step. Run AFTER `terraform apply tfplan` (applied with -var bastion_enabled=true).
+# Rebuild step. Run AFTER `terraform apply tfplan` (applied with -var bastion_enabled=true),
+# from the repo root's venv (scripts/admin_seed_input.py imports app.auth.hashing -> bcrypt).
+#   0. Prompts for the first admin's username and password (hidden, entered twice) and
+#      bcrypt-hashes the password locally, before any AWS call.
 #   1. Puts values into both app secrets (destroy deletes them: recovery_window_in_days = 0).
-#   2. Runs db/bootstrap.sql as master through the bastion SSM tunnel (destroy deletes the DB).
-#     - bootstrap connects with verify-full against the committed RDS bundle
+#   2. Waits for the bastion to be Online in SSM and opens the port-forward tunnel.
+#   3. Runs db/bootstrap.sql + db/seed_admin.sql as master in ONE transaction through the
+#      tunnel (destroy deletes the DB); any error rolls back both. Connects with verify-full
+#      against the committed RDS CA bundle (host=RDS hostname, hostaddr=127.0.0.1).
 # No secret is ever passed as a command-line argument: the JWT key is generated and piped,
-# the Anthropic key is read at a hidden prompt and piped, and psql prompts for the master password.
+# the Anthropic key is read at a hidden prompt and piped, the admin password is hashed
+# locally and only the hash is piped to psql, and psql prompts for the master password.
+
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -28,6 +35,10 @@ BASTION_ID="$(tf_out bastion_instance_id)" \
   || { echo "no bastion_instance_id output; was the stack applied with -var bastion_enabled=true?" >&2; exit 1; }
 RDS_HOST="$(tf_out rds_address)"
 RDS_MASTER_SECRET_ARN="$(tf_out rds_master_secret_arn)"
+
+# ---------------------------------------------------------------- 0. first admin
+echo "==> First admin account (password hidden, entered twice, hashed locally)"
+ADMIN_SET="$(PYTHONPATH="$REPO_ROOT" python3 scripts/admin_seed_input.py)"
 
 # ---------------------------------------------------------------- 1. app secrets
 echo "==> JWT signing key: generating locally and putting it (value is never displayed)"
@@ -87,7 +98,9 @@ echo "    Master password lives in the RDS-managed secret (single-quote the ARN 
 echo "    '$RDS_MASTER_SECRET_ARN'"
 echo "    Paste it at the psql prompt below."
 unset PGPASSWORD
-psql "host=$RDS_HOST hostaddr=127.0.0.1 port=$LOCAL_PORT dbname=postgres user=$MASTER_USER sslmode=verify-full sslrootcert=$CA_BUNDLE" \
-  -v ON_ERROR_STOP=1 --single-transaction -f db/bootstrap.sql
+{ cat db/bootstrap.sql; printf '%s\n' "$ADMIN_SET"; cat db/seed_admin.sql; } \
+  | psql "host=$RDS_HOST hostaddr=127.0.0.1 port=$LOCAL_PORT dbname=postgres user=$MASTER_USER sslmode=verify-full sslrootcert=$CA_BUNDLE" \
+      -v ON_ERROR_STOP=1 --single-transaction -f -
+unset ADMIN_SET
 
 echo "==> Done. Tunnel closes on exit."
