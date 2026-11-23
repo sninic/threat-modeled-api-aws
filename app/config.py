@@ -23,5 +23,9 @@ class Settings(BaseSettings):
     # Workstation / SSM tunnel only (Session A). Leave unset in ECS.
     db_hostaddr: str | None = None      # e.g. 127.0.0.1: where TCP goes; cert is still checked against db_host
     db_connect_port: int | None = None  # e.g. 15432: local tunnel port; token still signed for db_port
+    
+    # S3 documents bucket. Required everywhere; in ECS, set DOCS_BUCKET from
+    # aws_s3_bucket.internal_docs.id (Layer 6 task definition).
+    docs_bucket: str
 
 settings = Settings()
