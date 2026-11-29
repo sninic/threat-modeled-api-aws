@@ -67,3 +67,52 @@ resource "aws_iam_role_policy" "ecs_task_runtime_policy" {
 
   policy = data.aws_iam_policy_document.read_s3_role_policy.json
 }
+
+# Ingest Policies
+####################################
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "ingest_assume_role" {
+  statement {
+    actions = [
+      "sts:AssumeRole",
+    ]
+
+    principals {
+      type        = "AWS"
+      identifiers = [data.aws_caller_identity.current.arn]
+    }
+  }
+}
+
+resource "aws_iam_role" "ingest_app" {
+  name = "ingest_app_role"
+  description = "Assumed by the deploy user for local ingest; writes docs/* and connects as ingest_app."
+
+  assume_role_policy = data.aws_iam_policy_document.ingest_assume_role.json
+}
+
+data "aws_iam_policy_document" "ingest_app_permissions" {
+  statement {
+    effect = "Allow"
+    actions = [
+      "s3:PutObject",
+      "s3:PutObjectTagging"
+    ]
+    resources = ["${aws_s3_bucket.internal_docs.arn}/docs/*"]
+  }
+
+  statement {
+    effect  = "Allow"
+    actions = ["rds-db:connect"]
+    resources = [
+      "arn:aws:rds-db:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:dbuser:${aws_db_instance.ai_proxy_db.resource_id}/ingest_app"
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "ingest_app_inline" {
+  name   = "ingest_app_permissions"
+  role   = aws_iam_role.ingest_app.id
+  policy = data.aws_iam_policy_document.ingest_app_permissions.json
+}

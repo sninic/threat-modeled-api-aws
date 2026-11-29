@@ -98,8 +98,3 @@ resource "aws_instance" "bastion" {
     http_tokens = "required"   # IMDSv2
   }
 }
-
-# one() returns null when count = 0, so this doesn't break routine plans.
-output "bastion_instance_id" {
-  value = one(aws_instance.bastion[*].id)
-}
