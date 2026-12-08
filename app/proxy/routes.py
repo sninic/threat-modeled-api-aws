@@ -85,24 +85,24 @@ def send_prompt(
     redacted = prompt != payload.prompt
     log_event.details['prompt_info'] = f'length:[{len(prompt)}], redacted:[{redacted}]'
 
-    # Owner check: only rows owned by the token's user come back.
-    with db.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT doc_id, owner_id, file_name
-            FROM docs_metadata
-            WHERE owner_id = %s
-            ORDER BY doc_id
-            LIMIT %s
-            """,
-            (int(current_user.userid), MAX_CONTEXT_DOCS),
-        )
-        rows = cursor.fetchall()
-
     context = []
     attached = []
     skipped = []
     try:
+        # Owner check: only rows owned by the token's user come back.
+        with db.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT doc_id, owner_id, file_name
+                FROM docs_metadata
+                WHERE owner_id = %s
+                ORDER BY doc_id
+                LIMIT %s
+                """,
+                (int(current_user.userid), MAX_CONTEXT_DOCS),
+            )
+            rows = cursor.fetchall()
+
         for row in rows:
             # Key built from the metadata row only, never from the request.
             key = f"docs/{row['owner_id']}/{row['doc_id']}"
@@ -150,9 +150,14 @@ def send_prompt(
                 "redacted": sanitized_context != raw_context,
             })
             context.append(sanitized_context)
+
+        response = call_vendor(prompt, context)
+        message = redact(response)
     except Exception as e:
         # Decided 2026-11-10: errors other than 403/404 (and TooLarge /
-        # DecodeError, skipped above) fail the request (500).
+        # DecodeError, skipped above) fail the request (500). Extended
+        # 2026-12-08 to the metadata query, the vendor call, and response
+        # redaction, so every failure after the rate limit writes an event.
         log_event.details.update(
             docs_attached=attached,
             docs_skipped=skipped,
@@ -163,10 +168,7 @@ def send_prompt(
 
     log_event.details['docs_attached'] = attached
     log_event.details['docs_skipped'] = skipped
-
-    response = call_vendor(prompt, context)
-
     log_event.result = 'success'
     write_log(log_event)
 
-    return PromptResponse(message=redact(response))
+    return PromptResponse(message=message)

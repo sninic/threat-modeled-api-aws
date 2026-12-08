@@ -207,11 +207,9 @@ def logout(current_user: Annotated[User, Depends(get_current_user)], response: R
         user_id=current_user.userid,
         username=current_user.username,
         endpoint="/logout",
-        result="success",
+        result="fail",
         details={}
     )
-
-    write_log(log_event)
 
     cursor = db.cursor()
 
@@ -226,3 +224,7 @@ def logout(current_user: Annotated[User, Depends(get_current_user)], response: R
     db.commit()
 
     response.delete_cookie("refresh_token")
+
+    # Logged after the commit, so "success" means the refresh token was revoked.
+    log_event.result = "success"
+    write_log(log_event)

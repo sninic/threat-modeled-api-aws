@@ -1,8 +1,13 @@
 import json
+import sys
 import threading
 from dataclasses import dataclass, field, asdict
-from datetime import datetime, timezone
-from pathlib import Path
+
+# Audit events go to stdout as one JSON object per line; in ECS the awslogs
+# driver (execution role, mode="non-blocking") ships them to the audit log
+# group (decided 2026-11-04, design decisions, Logging). Fails open: if
+# CloudWatch is unreachable the driver drops events, the app keeps serving.
+
 
 @dataclass
 class LogEvent:
@@ -14,11 +19,29 @@ class LogEvent:
     result: str
     details: dict = field(default_factory=dict)
 
+
+# Marks audit events in a log group that also receives uvicorn's access log
+# and any stray stdout, so Logs Insights / metric filters can select them:
+# filter log_type = "audit".
+LOG_TYPE = "audit"
+
+# Usernames on failed logins come straight from the request body, which has
+# no length limit; cap what reaches the log.
+MAX_LOGGED_USERNAME = 64
+
 _log_lock = threading.Lock()
-LOG_PATH = Path(__file__).resolve().parent.parent / "audit.log"
+
 
 def write_log(event: LogEvent) -> None:
-    line = json.dumps(asdict(event))
+    record = asdict(event)
+    username = record.get("username")
+    if username is not None and len(username) > MAX_LOGGED_USERNAME:
+        record["username"] = username[:MAX_LOGGED_USERNAME]
+        record["details"] = {**record["details"], "username_truncated": True}
+    line = json.dumps({"log_type": LOG_TYPE, **record})
+    # Lock: sync routes run in a threadpool, so keep each event on one line.
+    # Flush: stdout is block-buffered when it isn't a terminal (as in a
+    # container), which would hold events back until the buffer fills.
     with _log_lock:
-        with open(LOG_PATH, "a", encoding="utf-8") as f:
-            f.write(line + "\n")
+        sys.stdout.write(line + "\n")
+        sys.stdout.flush()
