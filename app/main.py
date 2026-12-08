@@ -1,3 +1,5 @@
+# app/main.py
+
 from fastapi import FastAPI, status
 
 from app.auth.routes import router as auth_router
