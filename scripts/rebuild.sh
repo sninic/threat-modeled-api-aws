@@ -11,6 +11,20 @@
 # No secret is ever passed as a command-line argument: the JWT key is generated and piped,
 # the Anthropic key is read at a hidden prompt and piped, the admin password is hashed
 # locally and only the hash is piped to psql, and psql prompts for the master password.
+# Secrets are put with boto3 reading stdin, not `aws ... file:///dev/stdin`: the Windows
+# AWS CLI is a native program and cannot open Git Bash's /dev/stdin.
+
+# usage: <producer> | put_secret <secret-id>
+# Reads the value from stdin; never on argv, never on disk.
+put_secret() {
+  python -c '
+import sys, boto3
+v = sys.stdin.read().rstrip("\r\n")
+if not v:
+    sys.exit("put_secret: empty value, nothing written")
+boto3.client("secretsmanager").put_secret_value(SecretId=sys.argv[1], SecretString=v)
+' "$1"
+}
 
 set -euo pipefail
 
@@ -23,11 +37,13 @@ MASTER_USER="ai_proxy_admin"
 JWT_SECRET_ID="ai_proxy/jwt_signing_key"
 ANTHROPIC_SECRET_ID="ai_proxy/anthropic_api_key"
 
-for cmd in aws terraform psql python3 session-manager-plugin; do
+for cmd in aws terraform psql python session-manager-plugin; do
   command -v "$cmd" >/dev/null || { echo "missing required tool: $cmd" >&2; exit 1; }
 done
 
-[[ -f "$CA_BUNDLE" ]] || { echo "missing RDS CA bundle: $CA_BUNDLE" >&2; exit 1; }
+for f in "$CA_BUNDLE" db/bootstrap.sql db/seed_admin.sql; do
+  [[ -f "$f" ]] || { echo "missing required file: $f" >&2; exit 1; }
+done
 
 tf_out() { terraform -chdir=infra output -raw "$1"; }
 
@@ -38,25 +54,18 @@ RDS_MASTER_SECRET_ARN="$(tf_out rds_master_secret_arn)"
 
 # ---------------------------------------------------------------- 0. first admin
 echo "==> First admin account (password hidden, entered twice, hashed locally)"
-ADMIN_SET="$(PYTHONPATH="$REPO_ROOT" python3 scripts/admin_seed_input.py)"
+ADMIN_SET="$(PYTHONPATH="$REPO_ROOT" python scripts/admin_seed_input.py)"
 
 # ---------------------------------------------------------------- 1. app secrets
 echo "==> JWT signing key: generating locally and putting it (value is never displayed)"
-python3 -c 'import secrets, sys; sys.stdout.write(secrets.token_hex(32))' \
-  | aws secretsmanager put-secret-value \
-      --secret-id "$JWT_SECRET_ID" \
-      --secret-string file:///dev/stdin \
-      --query VersionId --output text >/dev/null
+python -c 'import secrets, sys; sys.stdout.write(secrets.token_hex(32))' \
+  | put_secret "$JWT_SECRET_ID"
 
 echo "==> Anthropic API key"
 read -rsp "Paste the Anthropic API key (input hidden): " ANTHROPIC_KEY
 echo
 [[ -n "$ANTHROPIC_KEY" ]] || { echo "empty key, aborting" >&2; exit 1; }
-printf '%s' "$ANTHROPIC_KEY" \
-  | aws secretsmanager put-secret-value \
-      --secret-id "$ANTHROPIC_SECRET_ID" \
-      --secret-string file:///dev/stdin \
-      --query VersionId --output text >/dev/null
+printf '%s' "$ANTHROPIC_KEY" | put_secret "$ANTHROPIC_SECRET_ID"
 unset ANTHROPIC_KEY
 echo "    both secrets have an AWSCURRENT value"
 
@@ -82,6 +91,8 @@ TUNNEL_PID=$!
 
 cleanup() {
   # session-manager-plugin runs as a child of the aws process; stop both.
+  # On Git Bash, pkill may be absent and kill may not reach the Windows plugin process;
+  # check with `tasklist | grep -i session-manager` after the script exits.
   pkill -P "$TUNNEL_PID" 2>/dev/null || true
   kill "$TUNNEL_PID" 2>/dev/null || true
 }
@@ -91,6 +102,8 @@ for _ in $(seq 1 30); do
   (exec 3<>"/dev/tcp/127.0.0.1/$LOCAL_PORT") 2>/dev/null && break
   sleep 1
 done
+(exec 3<>"/dev/tcp/127.0.0.1/$LOCAL_PORT") 2>/dev/null \
+  || { echo "tunnel never opened on localhost:$LOCAL_PORT" >&2; exit 1; }
 
 # ---------------------------------------------------------------- 4. bootstrap
 echo "==> Running db/bootstrap.sql as $MASTER_USER"
