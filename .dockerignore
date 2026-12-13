@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+.venv
+**/__pycache__
+**/*.pyc
+*.db
+infra/
+tfplan
+*.tfstate*
+.terraform
+docs/
+tests/
+ingest/
+scripts/
+db/
+temp*
