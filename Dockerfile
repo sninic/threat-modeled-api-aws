@@ -17,7 +17,11 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl \
  && rm -rf /var/lib/apt/lists/*
 
-RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+# /tmp is the only writable path under the read-only root (ecs.tf) and holds the
+# TLS key pair, so only the app user may write it.
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
+ && chown 10001:10001 /tmp \
+ && chmod 0700 /tmp
 
 WORKDIR /srv
 COPY requirements.txt .
@@ -32,6 +36,11 @@ COPY app/ app/
 COPY certs/rds-global-bundle.pem /srv/certs/rds-global-bundle.pem
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 0755 /usr/local/bin/entrypoint.sh
+
+# Fargate creates the /tmp bind mount root-owned 0755 unless the image declares
+# the same path as a VOLUME; then it copies this directory, owner and mode included.
+# Keep this after the chown above: build changes to a VOLUME path are discarded.
+VOLUME ["/tmp"]
 
 USER 10001
 EXPOSE 8000

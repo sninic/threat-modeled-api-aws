@@ -2,7 +2,7 @@
 terraform.tfstate*
 crash.log
 tfplan
-infra/temp*
+temp*
 .env
 .venv/
 __pycache__/
