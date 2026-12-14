@@ -24,7 +24,8 @@ COPY requirements.txt .
 # The base image's pip predates fixes for install-time path traversal CVEs;
 # upgrade before it installs anything from PyPI.
 RUN pip install --upgrade "pip>=26.2" \
- && pip install -r requirements.txt
+ && pip install -r requirements.txt \
+ && pip uninstall -y pip
 
 COPY app/ app/
 # Pinned RDS trust anchor for verify-full; DB_CA_BUNDLE points here (ecs.tf).
