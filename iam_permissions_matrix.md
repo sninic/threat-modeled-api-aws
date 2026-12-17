@@ -1,3 +1,0 @@
-principal | action | resource scope | why it's needed | what it does not limit | how it's verified
---------- | ------ | -------------- | --------------- | ---------------------- | -----------------
-ecs_task_execution | secretsmanager:GetSecretValue | Only ARNs of anthropic_api_key, jwt_signing_key | ECS agent fetches the values at task start and injects them, so app code never needs to call Secrets Manager itself | Code in container can access both secrets in env | Only these two entries under `get-role-policy`. `simulate-principal-policy` returned allowed on the Anthropic & JWT ARNs and `implicitDeny` on an unlisted ARN
