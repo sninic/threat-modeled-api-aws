@@ -104,6 +104,15 @@ exfiltration path even without the open 443 rule.
   findings were cleared by upgrading OS packages at build time, upgrading pip
   for the install, and then removing pip. Result: no findings with a fix
   available at build time.
+- **One known High in the deployed image, accepted for now.** A Docker Scout
+  scan of the deployed image on 2026-12-17 found one finding with a fix
+  available: a local privilege escalation to root in `shadow`, published
+  after the build. The image contains setuid programs built from `shadow`,
+  so code already running in the container could use it. Why accepted: the
+  deployed image is the one verified live, and root adds little to what
+  that code can already do as the app user (read both secrets, use the task
+  role). The fix is the next rebuild, which picks up the patched package,
+  plus removing setuid bits from the image; the app needs none of them.
 - **`/tmp` owned by the app user, mode 0700, declared as a volume.** The first
   Fargate task failed because Fargate creates that volume owned by root. A
   local `docker run --tmpfs` check had passed, because tmpfs is world-writable
@@ -145,6 +154,8 @@ exfiltration path even without the open 443 rule.
 - **Block Public Access on, and a bucket policy that denies anything not over
   HTTPS.** Verified live: a request over HTTP was denied even for an admin.
   Neither controls which identities in the account can read over HTTPS.
+  Block Public Access is set on the bucket only, not for the whole account,
+  so the bucket setting is the only one in force.
 - **The owner check is in the SQL.** `/prompt` selects metadata
   `WHERE owner_id =` the user id from the validated token, so another user's
   rows never reach the app. The S3 key is built only from that row. Verified
@@ -184,6 +195,8 @@ exfiltration path even without the open 443 rule.
   decisions. The access log still records the request.
 - **Client IPs are not logged.** The access log shows the load balancer's
   address, so the source of scanning traffic isn't recorded.
+- **Audit timestamps are UTC in ISO 8601 with a trailing `Z`**
+  (`2026-12-10T03:16:18Z`), so the time zone is stated, not assumed.
 
 ## IAM
 
@@ -213,10 +226,12 @@ by the deployed task.
   that syncs documents from a system of record under its own identity. It
   runs under a dedicated role that the container can't assume, and it refuses
   to run unless it is actually using that role, so a misconfigured profile
-  can't quietly run it as an admin.
+  can't quietly run it as an admin. It writes the object to S3 over HTTPS and
+  the metadata row through the bastion tunnel with `verify-full`.
 - **The operator names the owner.** The foreign key checks that the user
   exists, not that they are the right owner. Ingest stays an assumed-trusted
-  boundary, as in the MVP.
+  boundary, as in the MVP, so it isn't threat-modeled and the diagram draws
+  no trust boundary on its flows.
 - **Write order: metadata row, then S3 object, then commit.** A bad owner or
   a reused id fails before anything reaches S3, and the app never sees a
   metadata row whose object isn't there.
@@ -245,6 +260,7 @@ by the deployed task.
 - Skipped documents are visible only in the audit log.
 - Prompt injection through document content.
 - Image and dependency scanning is manual.
-- Direct S3 reads are not logged by default.
+- One known High in the deployed image (`shadow`), until the next rebuild.
+- Direct S3 reads are not logged (CloudTrail S3 data events are off).
 
 The reasoning for each threat is in [threat_model.md](threat_model.md).

@@ -20,6 +20,20 @@ them, and what is left over. "Live" means observed in a deployed session.
 Rows 1 and 2 update the MVP's dependency-RCE and SSRF rows for the cloud.
 Rows 3a, 3b and 4 are new.
 
+## Checks behind the rows (2026-12-17)
+
+- **Row 1:** the deployed image has one known local privilege escalation
+  (`shadow`, found by a Docker Scout scan, accepted until the next rebuild;
+  see the design decisions, Compute and image). It needs code already
+  running in the container, which is this row's starting point, and root
+  adds little to what that code can already do.
+- **Row 2:** in the code, the vendor client sets no base URL, and
+  `ANTHROPIC_BASE_URL` (which the SDK reads if set) is set nowhere in the
+  app, the Terraform, the Dockerfile or the entrypoint.
+- **Row 4:** in the account, no CloudTrail trail or event data store records
+  S3 data events, so direct reads are not logged at all. Block Public Access
+  is set on the bucket only, not for the account.
+
 ## How local controls map to the cloud
 
 | Local control | Cloud equivalent | Evidence |
