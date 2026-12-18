@@ -10,12 +10,15 @@ The stack is destroyed between sessions, so there is no live endpoint. Results b
 
 ![Cloud data flow diagram](docs/ai_proxy_cloud_dfd.png)
 
+Red dashed lines are trust boundaries. Local ingest stands in for a privileged connector sync job and is treated as trusted, as in the MVP, so no boundary is drawn on its flows. Diagram source: [`docs/ai_proxy_cloud_dfd.excalidraw`](docs/ai_proxy_cloud_dfd.excalidraw)
+
 | Concern | Local MVP | AWS |
 |---|---|---|
 | Entry point | uvicorn | Application Load Balancer, TLS 1.2/1.3 only, public ACM certificate |
 | Compute | local process | ECS Fargate in private subnets, non-root, read-only root filesystem |
 | Users and document metadata | SQLite | RDS Postgres, IAM authentication, separate database roles with per-table grants |
-| Document content | SQLite | S3, reached through a gateway endpoint |
+| Document content | SQLite | S3, reached from the task through a gateway endpoint |
+| Document ingest | local script writing to SQLite | local script under its own IAM role: object to S3 over HTTPS, metadata row to RDS through an SSM tunnel with `verify-full` |
 | Secrets | `.env` | Secrets Manager; values never pass through Terraform |
 | Audit log | local file | CloudWatch Logs |
 
@@ -39,7 +42,7 @@ Only the rows the deployment adds or changes. Full table: [`docs/threat_model.md
 | SSRF | No outbound URL is built from request input | No network control backs this up |
 | Reading ALB to task traffic | TLS on that leg | An active interposer could present its own certificate |
 | Bypassing the ALB | Security group allows only the ALB's group | Anyone who can edit security groups or interfaces in the account |
-| S3 misconfiguration skips the owner check | Block Public Access, no Allow in the bucket policy | A policy naming a specific outside account isn't blocked, and direct reads aren't logged by default |
+| S3 misconfiguration skips the owner check | Block Public Access, no Allow in the bucket policy | A policy naming a specific outside account isn't blocked, and direct reads aren't logged (CloudTrail S3 data events are off) |
 
 ## What was verified live
 
@@ -90,7 +93,7 @@ terraform -chdir=infra destroy \
 ## Known limits
 
 - One NAT gateway and one task: no high availability.
-- Dependency and image scanning are manual.
+- Dependency and image scanning are manual. A Docker Scout scan of the deployed image on 2026-12-17 found one High with a fix available (a local privilege escalation in `shadow`, published after the build); it is accepted for now and fixed by the next rebuild.
 - Prompt injection through document content is an accepted risk.
 - Terraform runs with an administrator access key from one workstation.
 
