@@ -4,12 +4,11 @@ from fastapi import APIRouter, Depends, status, HTTPException
 from pydantic import BaseModel, ConfigDict
 import psycopg
 from typing import Annotated, Literal
-from datetime import datetime, timezone
 
 from app.authz.deps import get_current_user, User
 from app.auth.hashing import hash_password, PasswordHashError
 from app.db import get_auth_db
-from app.logs import LogEvent, write_log
+from app.logs import LogEvent, utc_timestamp, write_log
 
 router = APIRouter()
 
@@ -40,7 +39,7 @@ def check_admin(current_user: User, log_event: LogEvent):
 def add_user(payload: AddUserRequest, current_user: Annotated[User, Depends(get_current_user)], db: psycopg.Connection = Depends(get_auth_db)):
 
     log_event = LogEvent(
-        timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        timestamp=utc_timestamp(),
         action="add user",
         user_id=current_user.userid,
         username=current_user.username,
@@ -99,7 +98,7 @@ def add_user(payload: AddUserRequest, current_user: Annotated[User, Depends(get_
 def list_users(current_user: Annotated[User, Depends(get_current_user)], db: psycopg.Connection = Depends(get_auth_db)):
 
     log_event = LogEvent(
-        timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        timestamp=utc_timestamp(),
         action="list users",
         user_id=current_user.userid,
         username=current_user.username,
@@ -125,7 +124,7 @@ def list_users(current_user: Annotated[User, Depends(get_current_user)], db: psy
 def update_user(payload: ChangeUserRoleRequest, userid: int, current_user: Annotated[User, Depends(get_current_user)], db: psycopg.Connection = Depends(get_auth_db)):
 
     log_event = LogEvent(
-        timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        timestamp=utc_timestamp(),
         action="update user",
         user_id=current_user.userid,
         username=current_user.username,
@@ -169,7 +168,7 @@ def update_user(payload: ChangeUserRoleRequest, userid: int, current_user: Annot
 def delete_user(userid: int, current_user: Annotated[User, Depends(get_current_user)], db: psycopg.Connection = Depends(get_auth_db)):
 
     log_event = LogEvent(
-        timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        timestamp=utc_timestamp(),
         action="delete user",
         user_id=current_user.userid,
         username=current_user.username,

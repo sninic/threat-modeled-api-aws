@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
@@ -6,7 +5,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 
 from app.auth.tokens import verify_token, TokenValidationError
-from app.logs import LogEvent, write_log
+from app.logs import LogEvent, utc_timestamp, write_log
 
 
 class User(BaseModel):
@@ -37,7 +36,7 @@ def get_current_user(
         # No user_id or username: the token is unverified, so any claim in it
         # is attacker-controlled. Never log the token itself.
         write_log(LogEvent(
-            timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            timestamp=utc_timestamp(),
             action="token validation",
             user_id=None,
             username=None,

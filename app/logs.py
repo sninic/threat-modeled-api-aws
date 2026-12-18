@@ -2,11 +2,18 @@ import json
 import sys
 import threading
 from dataclasses import dataclass, field, asdict
+from datetime import datetime, timezone
 
 # Audit events go to stdout as one JSON object per line; in ECS the awslogs
 # driver (execution role, mode="non-blocking") ships them to the audit log
 # group (decided 2026-11-04, design decisions, Logging). Fails open: if
 # CloudWatch is unreachable the driver drops events, the app keeps serving.
+
+
+def utc_timestamp() -> str:
+    # ISO 8601 in UTC with an explicit Z, e.g. 2026-12-10T03:16:18Z
+    # (previously "2026-12-10 03:16:18", which only read as UTC).
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass

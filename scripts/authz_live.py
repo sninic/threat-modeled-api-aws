@@ -1,9 +1,9 @@
 """Session B live authz checks through the ALB: AUTHZ-1, 5, 6, 7 (tests/test_authz.py).
 
 Run from the repo root, venv active:
-  python authz_live.py add   <admin-username>   # adds employee1 through the ALB, prints its id
+  python scripts/authz_live.py add   <admin-username>   # adds employee1 through the ALB, prints its id
   ... ingest employee1's document with --owner-id <id> (tunnel open) ...
-  python authz_live.py check <admin-username>   # runs the four cases, prints PASS/FAIL
+  python scripts/authz_live.py check <admin-username>   # runs the four cases, prints PASS/FAIL
 
 HTTPS to the ALB with certificate verification (httpx default). CloudWatch Logs
 and the S3 listing use your default AWS credentials (deploy user), read-only.
@@ -113,7 +113,7 @@ def phase_add(admin_user):
     if r.status_code != 201:
         sys.exit("add user did not return 201")
     print(f"\nNext: ingest {EMPLOYEE}'s document with --owner-id <the new id above>, "
-          f"then run: python authz_live.py check {admin_user}")
+          f"then run: python scripts/authz_live.py check {admin_user}")
 
 
 def prompt_case(name, logs, token, actor_id, text, owners, marker=None):

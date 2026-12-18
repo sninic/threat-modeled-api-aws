@@ -98,7 +98,7 @@ resource "aws_vpc_security_group_egress_rule" "ecs_to_s3" {
   description = "Allow outbound traffic to S3"
 }
 
-# ECS Outbound: Allow traffic to Cloudwatch, ECR, secrets manager, and anything else over Internet
+# ECS Outbound: Allow traffic to CloudWatch, ECR, Secrets Manager, and anything else over the internet
 # Anthropic and S3 rules are unenforced while this rule exists
 resource "aws_vpc_security_group_egress_rule" "ecs_to_internet" {
   security_group_id = aws_security_group.ecs.id
@@ -110,7 +110,7 @@ resource "aws_vpc_security_group_egress_rule" "ecs_to_internet" {
   description = "Allow outbound traffic to public internet over 443"
 }
 
-# ECS Outbound: Allow traffic to rds postgres
+# ECS Outbound: Allow traffic to RDS Postgres
 resource "aws_vpc_security_group_egress_rule" "ecs_to_rds_postgres" {
   security_group_id = aws_security_group.ecs.id
 
@@ -126,7 +126,7 @@ resource "aws_vpc_security_group_egress_rule" "ecs_to_rds_postgres" {
 # RDS Rules
 # -------------------------------------------------------------
 
-# RDS Inbound: Allow traffic to rds postgres from ecs
+# RDS Inbound: Allow traffic to RDS Postgres from ECS
 resource "aws_vpc_security_group_ingress_rule" "rds_postgres_from_ecs" {
   security_group_id = aws_security_group.rds.id
 

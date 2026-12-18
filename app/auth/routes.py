@@ -12,7 +12,7 @@ from app.authz.deps import get_current_user, User
 from app.db import get_auth_db
 from app.auth.hashing import verify_password
 from app.auth.tokens import create_token
-from app.logs import LogEvent, write_log
+from app.logs import LogEvent, utc_timestamp, write_log
 
 router = APIRouter()
 
@@ -33,7 +33,7 @@ LOGIN_ATTEMPT_THRESHOLD = 4
 def login(payload: LoginRequest, response: Response, db: psycopg.Connection = Depends(get_auth_db)):
 
     log_event = LogEvent(
-        timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        timestamp=utc_timestamp(),
         action="login attempt",
         user_id=None,
         username=payload.username,
@@ -135,7 +135,7 @@ def login(payload: LoginRequest, response: Response, db: psycopg.Connection = De
 def refresh(cookies: Annotated[Cookies, Cookie()], db: psycopg.Connection = Depends(get_auth_db)):
 
     log_event = LogEvent(
-        timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        timestamp=utc_timestamp(),
         action="refresh token",
         user_id=None,
         username=None,
@@ -202,7 +202,7 @@ def refresh(cookies: Annotated[Cookies, Cookie()], db: psycopg.Connection = Depe
 def logout(current_user: Annotated[User, Depends(get_current_user)], response: Response, db: psycopg.Connection = Depends(get_auth_db)):
 
     log_event = LogEvent(
-        timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        timestamp=utc_timestamp(),
         action="user logout",
         user_id=current_user.userid,
         username=current_user.username,

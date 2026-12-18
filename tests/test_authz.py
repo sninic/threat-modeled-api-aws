@@ -25,13 +25,15 @@ AUTHZ-3  [unit]
   Expect:   200; that document is left out of the context; a log entry names its doc_id
   Must not: bucket name or key in the response body or the LLM context
 
-AUTHZ-4  [live: Session A]
+AUTHZ-4  [live: skip path Session A, AccessDenied Session B]
   Actor:    user A, valid token
   Setup:    a docs_metadata row owned by A whose S3 object doesn't exist
             (inserted by master or ingest_app, no upload)
   Request:  POST /prompt  {"prompt": "summarize all docs"}
   Expect:   200; A's other documents are attached; the audit event lists only the
             doc_ids actually attached; a log entry names the missing doc_id
+            (code NoSuchKey under the deploy user, which can list the bucket;
+            AccessDenied under the task role, which can't)
   Must not: bucket name or key in the response body or the LLM context
 
 AUTHZ-5  [unit] [live: Session B]

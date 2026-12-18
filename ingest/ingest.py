@@ -138,7 +138,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Ingest one document into S3 + docs_metadata")
     p.add_argument("file", type=Path)
     p.add_argument("--owner-id", type=int, required=True, help="users.id of the owner")
-    p.add_argument("--doc-id", type=uuid.UUID, help="reuse a doc_id to retry a failed INSERT")
+    p.add_argument("--doc-id", type=uuid.UUID, help="reuse the doc_id printed after a failed COMMIT, to retry")
     p.add_argument("--profile", default=DEFAULT_PROFILE, help="AWS CLI profile that assumes the ingest role")
     p.add_argument("--region", default=env("AWS_REGION"))
     p.add_argument("--bucket", default=env("DOCS_BUCKET"))

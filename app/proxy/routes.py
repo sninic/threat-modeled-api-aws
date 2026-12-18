@@ -1,6 +1,5 @@
 # app/proxy/routes.py
 
-from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Annotated
 
@@ -13,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.authz.deps import User, get_current_user
 from app.config import settings
 from app.db import get_docs_db
-from app.logs import LogEvent, write_log
+from app.logs import LogEvent, utc_timestamp, write_log
 from app.proxy.obfuscate import redact
 from app.proxy.ratelimit import check_rate_limit
 from app.proxy.vendor import call_vendor
@@ -30,7 +29,7 @@ MAX_DOC_BYTES = 65_536
 
 # S3 statuses that mean "this one document isn't available". The task role has
 # s3:GetObject but no s3:ListBucket, so S3 answers a missing key with 403, not
-# 404 (AWS docs; untested live until AUTHZ-4). Anything else propagates.
+# 404 (AWS docs; observed live 2026-12-14, AUTHZ-4). Anything else propagates.
 SKIP_STATUSES = (403, 404)
 
 
@@ -65,7 +64,7 @@ def send_prompt(
 ):
 
     log_event = LogEvent(
-        timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        timestamp=utc_timestamp(),
         action="send prompt",
         user_id=current_user.userid,
         username=current_user.username,
