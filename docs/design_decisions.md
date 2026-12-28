@@ -12,7 +12,9 @@ S3 with metadata in RDS, the audit log reached CloudWatch, everything was
 verified live before each teardown, and the cloud threat model was written.
 
 Out of scope: GuardDuty and Security Hub, a second NAT gateway, VPC interface
-endpoints, remote Terraform state, CI, and ECR image scanning.
+endpoints, remote Terraform state, and ECR image scanning. CI was also out of
+scope for the cloud phase and was added afterwards: the unit tests run on
+every pull request (`.github/workflows/ci.yml`).
 
 ## Infrastructure as code
 
