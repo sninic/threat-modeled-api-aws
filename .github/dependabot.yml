@@ -1,0 +1,11 @@
+# Opens a pull request when a newer version of a pinned action is released,
+# updating the commit SHA and the version comment together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: / # covers .github/workflows
+    schedule:
+      interval: weekly
+    # Waits a week, so a compromised release has time to be found and pulled.
+    cooldown:
+      default-days: 7
