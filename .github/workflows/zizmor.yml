@@ -1,0 +1,37 @@
+# Audits the workflows and the Dependabot config with zizmor.
+# GitHub raises no Dependabot alerts for actions pinned by SHA, 
+# so this is what flags a pin that turns out vulnerable.
+name: zizmor
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 14 * * 1" # Mondays, 14:23 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Runs the zizmor version recorded in the pinned action, checked by SHA-256.
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github
+          strict-collection: true # fail on a file it can't parse, don't skip it
+          # Findings fail the job. Uploading them to the Security tab instead
+          # would need security-events: write.
+          advanced-security: false
